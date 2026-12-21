@@ -1,49 +1,61 @@
+import { useEffect, useState } from 'react'
 import './App.css'
 
-const clues = [
-  { id: '01', title: 'GOOD THINGS STUDIO', type: 'IDENTITY / 2025', note: 'A mark left where the light gets in.' },
-  { id: '02', title: 'NORTHSTAR FINANCE', type: 'PRODUCT / 2024', note: 'Follow the numbers. They always point somewhere.' },
-  { id: '03', title: 'FIELD NOTES JOURNAL', type: 'DIGITAL / 2024', note: 'Evidence gathered from the outside world.' },
+const bootLog = [
+  { at: 300, text: 'initializing secure connection . . .' },
+  { at: 1450, text: 'routing through gotham underground network' },
+  { at: 2850, text: 'checking signal integrity ............ OK' },
+  { at: 4200, text: 'searching for subject: SHERWIN J CLITUS' },
+  { at: 5600, text: 'identity record located' },
+  { at: 6900, text: 'decrypting portfolio files ........... ' },
+  { at: 8200, text: 'access key accepted' },
+  { at: 9500, text: 'one last question remains.' },
 ]
 
 function App() {
+  const [visibleLines, setVisibleLines] = useState(0)
+  const [ready, setReady] = useState(false)
+  const [answer, setAnswer] = useState('')
+
+  useEffect(() => {
+    const timers = bootLog.map((entry, index) => window.setTimeout(() => setVisibleLines(index + 1), entry.at))
+    timers.push(window.setTimeout(() => setReady(true), 11200))
+    return () => timers.forEach(window.clearTimeout)
+  }, [])
+
+  function respond(choice) {
+    setAnswer(choice)
+  }
+
   return (
-    <main className="rataalada">
-      <header className="masthead">
-        <a href="#top" className="site-id">SHERWINJCLITUS<span>.COM</span></a>
-        <div className="connection"><i /> CONNECTION ESTABLISHED <span>— 02:47:16</span></div>
-      </header>
+    <main className="boot-screen">
+      <div className="boot-screen__grain" aria-hidden="true" />
+      <header className="boot-header"><span>SHERWINJCLITUS.COM</span><span>SECURE SHELL // SESSION 001</span></header>
 
-      <section className="landing" id="top">
-        <div className="landing__top"><span>INDEPENDENT DESIGNER / DEVELOPER</span><span>GOTHAM CITY, EARTH</span></div>
-        <div className="question-mark" aria-hidden="true">?</div>
-        <div className="landing__message">
-          <p className="prompt">A QUESTION FOR YOU:</p>
-          <h1>WHO IS<br /><span>SHERWIN</span><b>?</b></h1>
-          <p className="riddle">I make things for people who are tired of looking at the same things.<br />What am I?</p>
-          <a className="answer-link" href="#evidence"><span>[</span> LOOK CLOSER <span>↓</span></a>
-        </div>
-        <div className="landing__bottom"><span>THE TRUTH IS IN HERE.</span><span>SCROLL IF YOU DARE&nbsp; ↓</span></div>
-      </section>
-
-      <section className="evidence" id="evidence">
-        <div className="evidence__heading"><span>CASE FILES / 001—003</span><span>UNSEALED BY SUBJECT</span></div>
-        <h2>Evidence of <span>work</span></h2>
-        <div className="clues">
-          {clues.map((clue) => (
-            <a className="clue" href="mailto:hello@example.com" key={clue.id}>
-              <span className="clue__id">[{clue.id}]</span>
-              <div className="clue__main"><span className="clue__type">{clue.type}</span><h3>{clue.title}</h3><p>{clue.note}</p></div>
-              <span className="clue__open">OPEN FILE ↗</span>
-            </a>
+      <section className="boot-terminal" aria-live="polite">
+        <div className="boot-terminal__head"><span><i /> GOTHAM RELAY / TERMINAL 01</span><span>ENCRYPTED</span></div>
+        <div className="boot-terminal__body">
+          <p className="boot-line">&gt; establish_connection --anonymous</p>
+          {bootLog.slice(0, visibleLines).map((entry, index) => (
+            <p className="boot-line boot-line--system" key={entry.text} style={{ '--line-index': index }}>{`> ${entry.text}`}</p>
           ))}
+          {!ready && <p className="boot-line boot-line--cursor">&gt; <span>█</span></p>}
+          {ready && !answer && (
+            <div className="boot-question">
+              <p className="boot-question__prompt">&gt; want to view the portfolio in riddler style?</p>
+              <div className="boot-question__answers">
+                <button onClick={() => respond('yes')}><span>[Y]</span> YES</button>
+                <button onClick={() => respond('no')}><span>[N]</span> NO</button>
+              </div>
+            </div>
+          )}
+          {answer === 'yes' && <div className="boot-response"><p>&gt; response received: YES</p><p>&gt; portfolio access requested <span className="cursor-block">█</span></p></div>}
+          {answer === 'no' && <div className="boot-response"><p>&gt; response received: NO</p><p>&gt; connection remains open. Think it over.</p><button className="retry" onClick={() => setAnswer('')}>&gt; RETURN TO QUESTION</button></div>}
         </div>
-        <p className="evidence__footnote">THREE OBJECTS. ONE PATTERN. YOU DECIDE WHAT IT MEANS.</p>
+        <div className="boot-terminal__foot"><span>INCOMING TRANSMISSION</span><span>{ready ? 'AWAITING RESPONSE' : 'HANDSHAKE IN PROGRESS'}</span></div>
       </section>
 
-      <section className="statement" id="about"><span className="statement__index">[ THE SUBJECT ]</span><div><p>DESIGN. CODE. CURIOSITY.</p><h2>Not here to fit in.<br />Here to <span>make you look.</span></h2><p className="statement__copy">I’m Sherwin, an independent designer and developer. I turn questions into identities, websites, and digital experiences that refuse to disappear into the background.</p></div><a href="mailto:hello@example.com" className="contact-link">IF YOU HAVE A QUESTION, ASK IT. ↗</a></section>
-
-      <footer className="footer"><span>SHERWINJCLITUS.COM // END OF TRANSMISSION</span><a href="#top">RETURN TO THE BEGINNING ↑</a><span>YOU ARE EL.</span></footer>
+      <footer className="boot-footer"><span>YOU ARE EL.</span><span>{ready ? 'THE NEXT MOVE IS YOURS.' : 'PLEASE WAIT WHILE THE SIGNAL IS TRACED.'}</span></footer>
     </main>
   )
 }
