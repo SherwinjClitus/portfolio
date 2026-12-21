@@ -1,5 +1,5 @@
 import { mapArt, mailArt, schoolArt } from '../assets.js'
-import { CipherColumn, HandArrow, HandCircle, HandUnderline, Handwriting, Label, PaperBackground, Polaroid, Redact, RoughFilter, Scrawl, Tape } from './NotebookParts.jsx'
+import { ChatBox, CipherColumn, HandArrow, HandCircle, HandUnderline, Handwriting, Label, PaperBackground, Polaroid, Redact, RoughFilter, Scrawl, Tape } from './NotebookParts.jsx'
 import './PortfolioNotebook.css'
 
 export default function PortfolioNotebook() {
