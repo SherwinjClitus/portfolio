@@ -3,7 +3,7 @@ import './App.css'
 
 const bootLog = [
   { at: 300, text: 'initializing secure connection . . .' },
-  { at: 1450, text: 'routing through gotham underground network' },
+  { at: 1450, text: 'routing through an unlisted relay' },
   { at: 2850, text: 'checking signal integrity ............ OK' },
   { at: 4200, text: 'searching for subject: SHERWIN J CLITUS' },
   { at: 5600, text: 'identity record located' },
