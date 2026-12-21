@@ -4,7 +4,9 @@ import rough from 'roughjs/bundled/rough.esm.js'
 import { cipherGlyphs } from '../assets.js'
 import './NotebookParts.css'
 
-const rotations = [-1.7, 1.2, -0.8, 1.8, -1.1, 0.7, -1.5, 1.4]
+function stableHash(value) {
+  return [...String(value)].reduce((seed, character) => ((seed * 31) + character.charCodeAt(0)) >>> 0, 17)
+}
 
 export function RoughFilter() {
   return (
@@ -25,19 +27,42 @@ export function Tape({ rotate = -3, width = '24%', color = '#d0b94f', className 
   return <span className={`tape ${className}`} aria-hidden="true" style={{ '--tape-rotate': `${rotate}deg`, '--tape-width': width, '--tape-color': color }} />
 }
 
-export function Label({ color = 'red', children, className = '' }) {
-  return <span className={`strip-label strip-label--${color} ${className}`}>{children}</span>
+export function Label({ color = 'red', children, className = '', rotate }) {
+  const rotation = rotate ?? (stableHash(children) % 17) - 8
+  return <span className={`strip-label strip-label--${color} ${className}`} style={{ '--label-rotation': `${rotation}deg` }}>{children}</span>
 }
 
 export function Scrawl({ children, size = 'md', className = '' }) {
   const reduceMotion = useReducedMotion()
-  return <motion.span className={`scrawl scrawl--${size} ${className}`} initial={reduceMotion ? false : { clipPath: 'inset(0 100% 0 0)' }} whileInView={{ clipPath: 'inset(0 0% 0 0)' }} viewport={{ once: true }} transition={{ duration: 0.55, ease: 'easeOut' }}>{children}</motion.span>
+  const letters = String(children).split('')
+  const seed = stableHash(children)
+  return <motion.span className={`scrawl scrawl--${size} ${className}`} initial={reduceMotion ? false : { clipPath: 'inset(0 100% 0 0)' }} whileInView={{ clipPath: 'inset(0 0% 0 0)' }} viewport={{ once: true }} transition={{ duration: 0.55, ease: 'easeOut' }}>{letters.map((letter, index) => {
+    const value = (seed + index * 47) % 101
+    if (letter === ' ') return <span key={index} className="scrawl__space">&nbsp;</span>
+    return <span key={index} className="scrawl__letter" style={{ '--letter-angle': `${(value % 11) - 5}deg`, '--letter-lift': `${((value * 3) % 9) - 4}px`, '--letter-scale': `${85 + ((value * 7) % 46)}%` }}>{letter}</span>
+  })}</motion.span>
 }
 
 export function Handwriting({ children, className = '', startIndex = 0 }) {
   const lines = Array.isArray(children) ? children : String(children).split('\n')
   const reduceMotion = useReducedMotion()
-  return <div className={`handwriting ${className}`}>{lines.map((line, index) => <motion.span key={`${index}-${line}`} style={{ '--line-rotation': `${rotations[(index + startIndex) % rotations.length]}deg` }} initial={reduceMotion ? false : { clipPath: 'inset(0 100% 0 0)' }} whileInView={{ clipPath: 'inset(0 0% 0 0)' }} viewport={{ once: true }} transition={{ duration: 0.48, delay: index * 0.08 }}>{line}</motion.span>)}</div>
+  const words = lines.flatMap((line) => String(line).trim().split(/\s+/).filter(Boolean))
+  const seed = stableHash(words.join(' ') + startIndex)
+  const crossed = new Set(words.length > 3 ? [Math.floor(words.length * 0.34), ...(words.length > 11 ? [Math.floor(words.length * 0.71)] : [])] : [])
+  const blacked = words.length > 6 ? Math.floor(words.length * 0.54) : -1
+  const rewritten = words.length > 8 ? words.length - 2 : -1
+  let cursor = 0
+  return <div className={`handwriting ${className}`}>{lines.map((line, lineIndex) => <motion.span className="handwriting__line" key={`${lineIndex}-${line}`} initial={reduceMotion ? false : { clipPath: 'inset(0 100% 0 0)' }} whileInView={{ clipPath: 'inset(0 0% 0 0)' }} viewport={{ once: true }} transition={{ duration: 0.48, delay: lineIndex * 0.08 }}>{String(line).split(/(\s+)/).map((part, partIndex) => {
+    if (/^\s+$/.test(part)) return <span key={partIndex} className="handwriting__space">{part}</span>
+    const index = cursor++
+    const value = (seed + index * 37) % 101
+    const pen = index % 3
+    const isBlack = index === blacked
+    const isRewrite = index === rewritten
+    return <span key={partIndex} aria-label={isBlack ? `${part}, marked out` : undefined} className={`handwriting__word handwriting__word--pen-${pen}${crossed.has(index) ? ' handwriting__word--crossed' : ''}${isBlack ? ' handwriting__word--blacked' : ''}${isRewrite ? ' handwriting__word--rewritten' : ''}`} style={{ '--word-angle': `${(value % 11) - 5}deg`, '--word-lift': `${((value * 3) % 9) - 4}px`, '--word-size': `${85 + ((value * 7) % 46)}%` }}>
+      {isRewrite && <i className="handwriting__rewrite">{part}</i>}{part}{isBlack && <i className="handwriting__ink" aria-hidden="true" />}
+    </span>
+  })}</motion.span>)}</div>
 }
 
 export function Redact({ width = '32%', className = '' }) {
@@ -94,5 +119,5 @@ export function ChatBox({ lines, className = '' }) {
 }
 
 export function CipherColumn({ side = 'left' }) {
-  return <div className={`cipher-column cipher-column--${side}`} aria-hidden="true">{Array.from({ length: 20 }, (_, index) => <svg key={index} viewBox="0 0 18 18"><path d={cipherGlyphs[(index + (side === 'right' ? 8 : 0)) % cipherGlyphs.length]} /></svg>)}</div>
+  return <div className={`cipher-column cipher-column--${side}`} aria-hidden="true">{Array.from({ length: 32 }, (_, index) => <svg key={index} viewBox="0 0 18 18"><path d={cipherGlyphs[(index + (side === 'right' ? 8 : 0)) % cipherGlyphs.length]} /></svg>)}</div>
 }
