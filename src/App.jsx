@@ -35,17 +35,17 @@ function App() {
           {bootLog.slice(0, visibleLines).map((entry, index) => (
             <p className="boot-line boot-line--system" key={entry.text} style={{ '--line-index': index }}>{`> ${entry.text}`}</p>
           ))}
-          {!ready && <p className="boot-line boot-line--cursor">&gt; <span>█</span></p>}
+          {!ready && <p className="boot-line boot-line--cursor">&gt; <span className="riddler-cursor">?</span></p>}
           {ready && !answer && (
             <div className="boot-question">
-              <p className="boot-question__prompt">&gt; want to view the portfolio in riddler style?</p>
+              <p className="boot-question__prompt">&gt; want to view the portfolio?</p>
               <div className="boot-question__answers">
                 <button onClick={() => respond('yes')}><span>[Y]</span> YES</button>
                 <button onClick={() => respond('no')}><span>[N]</span> NO</button>
               </div>
             </div>
           )}
-          {answer === 'yes' && <div className="boot-response"><p>&gt; response received: YES</p><p>&gt; portfolio access requested <span className="cursor-block">█</span></p></div>}
+          {answer === 'yes' && <div className="boot-response"><p>&gt; response received: YES</p><p>&gt; portfolio access requested <span className="riddler-cursor">?</span></p></div>}
           {answer === 'no' && <div className="boot-response"><p>&gt; response received: NO</p><p>&gt; connection remains open. Think it over.</p><button className="retry" onClick={() => setAnswer('')}>&gt; RETURN TO QUESTION</button></div>}
         </div>
       </section>
