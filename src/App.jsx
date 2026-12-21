@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import './App.css'
-import PortfolioNotebook from './components/PortfolioNotebook.jsx'
+import PortfolioGateway from './components/PortfolioGateway.jsx'
 
 const bootLog = [
   { at: 300, text: 'initializing secure connection . . .' },
@@ -28,7 +28,7 @@ function App() {
     setAnswer(choice)
   }
 
-  if (answer === 'yes') return <PortfolioNotebook />
+  if (answer === 'yes') return <PortfolioGateway />
 
   return (
     <main className="boot-screen">
