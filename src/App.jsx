@@ -1,58 +1,49 @@
-import { useEffect, useState } from 'react'
 import './App.css'
 
-const transmission = [
-  'GOTHAM CITY // SECURE CHANNEL',
-  'IDENTITY: UNKNOWN',
-  'SIGNAL FOUND.',
-  'THE TRUTH IS IN HERE.',
+const clues = [
+  { id: '01', title: 'GOOD THINGS STUDIO', type: 'IDENTITY / 2025', note: 'A mark left where the light gets in.' },
+  { id: '02', title: 'NORTHSTAR FINANCE', type: 'PRODUCT / 2024', note: 'Follow the numbers. They always point somewhere.' },
+  { id: '03', title: 'FIELD NOTES JOURNAL', type: 'DIGITAL / 2024', note: 'Evidence gathered from the outside world.' },
 ]
 
 function App() {
-  const [line, setLine] = useState(0)
-  const [revealed, setRevealed] = useState(false)
-
-  useEffect(() => {
-    const timers = transmission.map((_, index) =>
-      window.setTimeout(() => setLine(index + 1), 450 + index * 680),
-    )
-    timers.push(window.setTimeout(() => setRevealed(true), 4100))
-    return () => timers.forEach(window.clearTimeout)
-  }, [])
-
   return (
-    <main>
-      <div className={`transmission ${revealed ? 'transmission--gone' : ''}`} aria-hidden={revealed}>
-        <div className="terminal">
-          <div className="terminal__top"><span>R̸</span><span>INCOMING TRANSMISSION&nbsp; · &nbsp;ENCRYPTED</span><span>00:00:••</span></div>
-          <div className="terminal__body">
-            <div className="terminal__mark">?</div>
-            <div className="terminal__lines">
-              {transmission.slice(0, line).map((item, index) => <p key={item} className={index === line - 1 ? 'typing' : ''}>{item}</p>)}
-              <span className="cursor">█</span>
-            </div>
-            <div className="terminal__status"><span>TRACE</span><span className="signal"><i /><i /><i /><i /><i /></span><span>UNSTABLE</span></div>
-          </div>
-          <div className="terminal__bottom"><span>IF YOU ARE WATCHING THIS, YOU ARE PART OF THE STORY.</span><span>01 / 04</span></div>
-        </div>
-        <button className="skip" onClick={() => setRevealed(true)}>SKIP INTRO <span>↗</span></button>
-      </div>
+    <main className="rataalada">
+      <header className="masthead">
+        <a href="#top" className="site-id">SHERWINJCLITUS<span>.COM</span></a>
+        <div className="connection"><i /> CONNECTION ESTABLISHED <span>— 02:47:16</span></div>
+      </header>
 
-      <div className={`site ${revealed ? 'site--visible' : ''}`}>
-        <header className="nav"><a className="wordmark" href="#top"><span className="wordmark__glyph">R</span> PORTFOLIO<span className="wordmark__dot">.</span></a><nav><a href="#work">SELECTED WORK</a><a href="#about">ABOUT</a><a className="nav__contact" href="mailto:hello@example.com">LET’S TALK <span>↗</span></a></nav></header>
-        <section className="hero" id="top">
-          <div className="hero__meta"><span>INDEPENDENT CREATIVE / 2025—26</span><span>AVAILABLE FOR SELECT PROJECTS <b className="live-dot" /></span></div>
-          <div className="hero__main"><div className="hero__copy"><p className="eyebrow"><span>01</span> — A DIGITAL CALLING CARD</p><h1>Making<br />meaning<span className="green">ful</span><br />things<span className="period">.</span></h1><p className="hero__intro">I’m <strong>Your Name</strong> — a designer and developer turning big ideas into sharp, thoughtful digital experiences.</p><a className="round-link" href="#work"><span>EXPLORE<br />THE WORK</span><b>↓</b></a></div><div className="hero__visual"><div className="orb"><span className="orb__question">?</span><span className="orb__ring orb__ring--one"/><span className="orb__ring orb__ring--two"/><span className="orb__cross">✳</span></div><div className="visual-note visual-note--top">FIG. 001<br />A SIGNAL IN THE NOISE</div><div className="visual-note visual-note--bottom">DESIGN / CODE / CURIOSITY<br /><span>51°30'26.4"N &nbsp; 00°07'39.0"W</span></div><span className="visual-index">R—01</span></div></div>
-          <div className="hero__footer"><span>SCROLL TO UNCOVER</span><span className="scroll-line"/><span>NO. 001 — THE BEGINNING</span></div>
-        </section>
-        <section className="work" id="work"><div className="section-head"><p className="eyebrow"><span>02</span> — EVIDENCE OF WORK</p><span className="section-count">A FEW THINGS I’VE MADE &nbsp; (03)</span></div><h2>Selected <span>work</span></h2><div className="projects">
-          <a href="mailto:hello@example.com" className="project project--one"><div className="project__art art--one"><div className="art-one__sun"/><span>FORM<br/>FOLLOWS<br/>FEELING.</span><small>IDENTITY / 2025</small></div><div className="project__info"><div><span className="project__number">01 / BRAND & DIGITAL</span><h3>Good Things Studio</h3></div><span className="project__arrow">↗</span></div></a>
-          <a href="mailto:hello@example.com" className="project project--two"><div className="project__art art--two"><span className="art-two__word">NORTH<br/><i>STAR</i></span><div className="art-two__star">✳</div><small>PRODUCT / 2024</small></div><div className="project__info"><div><span className="project__number">02 / PRODUCT DESIGN</span><h3>Northstar Finance</h3></div><span className="project__arrow">↗</span></div></a>
-          <a href="mailto:hello@example.com" className="project project--three"><div className="project__art art--three"><div className="art-three__frame"><span>FIELD<br/>NOTES</span><b>✳</b></div><small>EDITORIAL / 2024</small></div><div className="project__info"><div><span className="project__number">03 / DIGITAL EXPERIENCE</span><h3>Field Notes Journal</h3></div><span className="project__arrow">↗</span></div></a>
-        </div></section>
-        <section className="about" id="about"><div className="about__label"><p className="eyebrow"><span>03</span> — BEHIND THE SIGNAL</p><span className="about__asterisk">✳</span></div><div><h2>Good work starts<br />with a <em>good question.</em></h2><p>I work at the intersection of design, technology, and storytelling. Curious by default, detail obsessed by choice. Currently building things that make the internet feel a little more human.</p><a className="text-link" href="mailto:hello@example.com">A LITTLE MORE ABOUT ME <span>↗</span></a></div></section>
-        <footer><span>© 2025 YOUR NAME — MADE WITH INTENTION</span><span>BACK TO TOP <a href="#top">↑</a></span><span>GOOD THINGS TAKE CURIOSITY.</span></footer>
-      </div>
+      <section className="landing" id="top">
+        <div className="landing__top"><span>INDEPENDENT DESIGNER / DEVELOPER</span><span>GOTHAM CITY, EARTH</span></div>
+        <div className="question-mark" aria-hidden="true">?</div>
+        <div className="landing__message">
+          <p className="prompt">A QUESTION FOR YOU:</p>
+          <h1>WHO IS<br /><span>SHERWIN</span><b>?</b></h1>
+          <p className="riddle">I make things for people who are tired of looking at the same things.<br />What am I?</p>
+          <a className="answer-link" href="#evidence"><span>[</span> LOOK CLOSER <span>↓</span></a>
+        </div>
+        <div className="landing__bottom"><span>THE TRUTH IS IN HERE.</span><span>SCROLL IF YOU DARE&nbsp; ↓</span></div>
+      </section>
+
+      <section className="evidence" id="evidence">
+        <div className="evidence__heading"><span>CASE FILES / 001—003</span><span>UNSEALED BY SUBJECT</span></div>
+        <h2>Evidence of <span>work</span></h2>
+        <div className="clues">
+          {clues.map((clue) => (
+            <a className="clue" href="mailto:hello@example.com" key={clue.id}>
+              <span className="clue__id">[{clue.id}]</span>
+              <div className="clue__main"><span className="clue__type">{clue.type}</span><h3>{clue.title}</h3><p>{clue.note}</p></div>
+              <span className="clue__open">OPEN FILE ↗</span>
+            </a>
+          ))}
+        </div>
+        <p className="evidence__footnote">THREE OBJECTS. ONE PATTERN. YOU DECIDE WHAT IT MEANS.</p>
+      </section>
+
+      <section className="statement" id="about"><span className="statement__index">[ THE SUBJECT ]</span><div><p>DESIGN. CODE. CURIOSITY.</p><h2>Not here to fit in.<br />Here to <span>make you look.</span></h2><p className="statement__copy">I’m Sherwin, an independent designer and developer. I turn questions into identities, websites, and digital experiences that refuse to disappear into the background.</p></div><a href="mailto:hello@example.com" className="contact-link">IF YOU HAVE A QUESTION, ASK IT. ↗</a></section>
+
+      <footer className="footer"><span>SHERWINJCLITUS.COM // END OF TRANSMISSION</span><a href="#top">RETURN TO THE BEGINNING ↑</a><span>YOU ARE EL.</span></footer>
     </main>
   )
 }
