@@ -29,11 +29,7 @@ function App() {
 
   return (
     <main className="boot-screen">
-      <div className="boot-screen__grain" aria-hidden="true" />
-      <header className="boot-header"><span>SHERWINJCLITUS.COM</span><span>SECURE SHELL // SESSION 001</span></header>
-
       <section className="boot-terminal" aria-live="polite">
-        <div className="boot-terminal__head"><span><i /> GOTHAM RELAY / TERMINAL 01</span><span>ENCRYPTED</span></div>
         <div className="boot-terminal__body">
           <p className="boot-line">&gt; establish_connection --anonymous</p>
           {bootLog.slice(0, visibleLines).map((entry, index) => (
@@ -52,10 +48,7 @@ function App() {
           {answer === 'yes' && <div className="boot-response"><p>&gt; response received: YES</p><p>&gt; portfolio access requested <span className="cursor-block">█</span></p></div>}
           {answer === 'no' && <div className="boot-response"><p>&gt; response received: NO</p><p>&gt; connection remains open. Think it over.</p><button className="retry" onClick={() => setAnswer('')}>&gt; RETURN TO QUESTION</button></div>}
         </div>
-        <div className="boot-terminal__foot"><span>INCOMING TRANSMISSION</span><span>{ready ? 'AWAITING RESPONSE' : 'HANDSHAKE IN PROGRESS'}</span></div>
       </section>
-
-      <footer className="boot-footer"><span>YOU ARE EL.</span><span>{ready ? 'THE NEXT MOVE IS YOURS.' : 'PLEASE WAIT WHILE THE SIGNAL IS TRACED.'}</span></footer>
     </main>
   )
 }
