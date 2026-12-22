@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { animated, useTransition } from '@react-spring/web'
+import { animated, useSpring } from '@react-spring/web'
 import { useReducedMotion } from 'framer-motion'
 import './Book.css'
 
@@ -43,30 +43,33 @@ function PaperPage({ label, cover = false, onOpen }) {
   </section>
 }
 
-function Spread({ activePage, direction, onOpen, reducedMotion, desktopSpread }) {
+function Spread({ activePage, desktopSpread }) {
   const isCover = activePage === 0
   const firstPage = isCover ? 1 : (activePage % 2 === 0 ? activePage - 1 : activePage)
   const secondPage = Math.min(firstPage + 1, pages.length - 1)
-  const pageContent = isCover ? [<PaperPage key="cover" cover onOpen={onOpen} />, <PaperPage key="blank" label="INFO" />]
+  const pageContent = isCover ? [<PaperPage key="cover" cover onOpen={onOpen} />]
     : desktopSpread
       ? [<PaperPage key={pages[firstPage].hash} label={pages[firstPage].label} />, <PaperPage key={pages[secondPage].hash} label={pages[secondPage].label} />]
       : [<PaperPage key={pages[activePage].hash} label={pages[activePage].label} />]
+  return <div className="case-book__spread">{pageContent}</div>
+}
 
-  const spreadKey = isCover ? 0 : desktopSpread ? firstPage : activePage
-  const transitions = useTransition([spreadKey], {
-    keys: (item) => item,
-    from: reducedMotion ? { transform: 'rotateY(0deg)', opacity: 0 } : { transform: `rotateY(${direction > 0 ? -105 : 105}deg)`, opacity: 0.55 },
-    initial: { transform: 'rotateY(0deg)', opacity: 1 },
-    enter: { transform: 'rotateY(0deg)', opacity: 1 },
-    leave: reducedMotion ? { opacity: 0 } : { transform: `rotateY(${direction > 0 ? 105 : -105}deg)`, opacity: 0.55 },
-    config: reducedMotion ? { duration: 140 } : { mass: 1.12, tension: 150, friction: 23 },
-    exitBeforeEnter: true,
-  })
+function TurningLeaf({ direction, frontLabel, backLabel, oldOppositeLabel, desktopSpread, reducedMotion, onRest }) {
+  const [spring] = useSpring(() => ({
+    from: { rotation: 0 },
+    to: { rotation: direction > 0 ? -180 : 180 },
+    config: reducedMotion ? { duration: 150 } : { mass: 0.82, tension: 145, friction: 22 },
+    onRest: (result) => { if (result.finished) onRest() },
+  }), [])
 
-  return transitions((style) => <animated.div
-    className="case-book__spread"
-    style={{ ...style, transformOrigin: direction > 0 ? 'left center' : 'right center' }}
-  >{pageContent}</animated.div>)
+  const fade = spring.rotation.to((angle) => Math.max(0, 1 - (Math.abs(angle) / 180)))
+  return <>
+    {desktopSpread && oldOppositeLabel && <animated.div className={`case-book__leaf-under ${direction > 0 ? 'case-book__leaf-under--left' : 'case-book__leaf-under--right'}`} style={{ opacity: fade }} aria-hidden="true"><PaperPage label={oldOppositeLabel} /></animated.div>}
+    <animated.div className={`case-book__leaf ${direction > 0 ? 'case-book__leaf--forward' : 'case-book__leaf--backward'} ${desktopSpread ? '' : 'case-book__leaf--mobile'}`} style={{ transform: spring.rotation.to((angle) => `rotateY(${angle}deg)`) }} aria-hidden="true">
+      <div className="case-book__leaf-face case-book__leaf-front">{frontLabel === 'COVER' ? <PaperPage cover onOpen={() => {}} /> : <PaperPage label={frontLabel} />}</div>
+      <div className="case-book__leaf-face case-book__leaf-back"><PaperPage label={backLabel} /></div>
+    </animated.div>
+  </>
 }
 
 function QuickView({ onClose }) {
@@ -80,7 +83,7 @@ export default function Book() {
   const [activePage, setActivePage] = useState(pageFromHash)
   const [quickView, setQuickView] = useState(false)
   const [desktopSpread, setDesktopSpread] = useState(() => window.matchMedia('(min-width: 901px)').matches)
-  const [direction, setDirection] = useState(1)
+  const [turn, setTurn] = useState(null)
   const reducedMotion = useReducedMotion()
   const touchStart = useRef(null)
 
@@ -104,19 +107,32 @@ export default function Book() {
 
   const setPage = useCallback((index) => {
     const next = Math.max(0, Math.min(pages.length - 1, index))
-    setDirection(next >= activePage ? 1 : -1)
-    setActivePage(next)
-  }, [activePage])
+    if (turn || next === activePage) return
+    const currentSpread = activePage === 0 ? 0 : (activePage % 2 === 0 ? activePage - 1 : activePage)
+    const nextSpread = next === 0 ? 0 : (next % 2 === 0 ? next - 1 : next)
+    if (desktopSpread && currentSpread === nextSpread) {
+      setActivePage(next)
+      return
+    }
+    const direction = next > activePage ? 1 : -1
+    setTurn({ from: activePage, to: next, direction })
+  }, [activePage, desktopSpread, turn])
+
+  const finishTurn = useCallback((nextPage) => {
+    setActivePage(nextPage)
+    setTurn(null)
+  }, [])
 
   const move = useCallback((amount) => {
     const step = desktopSpread ? 2 : 1
+    if (turn) return
     if (activePage === 0 && amount > 0) return setPage(1)
     if (activePage === 0) return
     if (desktopSpread && amount < 0 && activePage <= 2) return setPage(0)
     const first = activePage % 2 === 0 ? activePage - 1 : activePage
     const next = Math.max(1, Math.min(5, first + amount * step))
     setPage(next)
-  }, [activePage, desktopSpread, setPage])
+  }, [activePage, desktopSpread, setPage, turn])
 
   useEffect(() => {
     function onKeyDown(event) {
@@ -145,7 +161,17 @@ export default function Book() {
       <div className="case-book__book-wrap">
         <div className={`case-book__book ${desktopSpread ? 'case-book__book--spread' : 'case-book__book--single'}`}>
           <div className="case-book__spine" aria-hidden="true" />
-          <Spread activePage={activePage} direction={direction} onOpen={() => setPage(1)} reducedMotion={Boolean(reducedMotion)} desktopSpread={desktopSpread} />
+          <Spread activePage={turn?.to ?? activePage} desktopSpread={desktopSpread} />
+          {turn && <TurningLeaf
+            key={`${turn.from}-${turn.to}`}
+            direction={turn.direction}
+            frontLabel={turn.from === 0 ? 'COVER' : desktopSpread ? pages[turn.direction > 0 ? (turn.from % 2 === 0 ? turn.from : turn.from + 1) : (turn.from % 2 === 0 ? turn.from - 1 : turn.from)].label : pages[turn.from].label}
+            backLabel={turn.to === 0 ? 'COVER' : desktopSpread ? pages[turn.direction > 0 ? (turn.to % 2 === 0 ? turn.to - 1 : turn.to) : (turn.to % 2 === 0 ? turn.to : turn.to + 1)].label : pages[turn.to].label}
+            oldOppositeLabel={desktopSpread && turn.from > 0 ? pages[turn.direction > 0 ? (turn.from % 2 === 0 ? turn.from - 1 : turn.from) : (turn.from % 2 === 0 ? turn.from : turn.from + 1)].label : null}
+            desktopSpread={desktopSpread}
+            reducedMotion={Boolean(reducedMotion)}
+            onRest={() => finishTurn(turn.to)}
+          />}
         </div>
       </div>
       <nav className="case-book__tabs" aria-label="Jump to a file section">
