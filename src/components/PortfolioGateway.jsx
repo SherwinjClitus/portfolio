@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import PortfolioNotebook from './PortfolioNotebook.jsx'
+import Book from './Book.jsx'
 import './PortfolioGateway.css'
 
 export default function PortfolioGateway() {
@@ -8,7 +8,7 @@ export default function PortfolioGateway() {
   return <main className="file-gateway">
     {opened ? <div className="file-gateway__opened">
       <button className="file-gateway__back" onClick={() => setOpened(false)}>← BACK TO FILE</button>
-      <PortfolioNotebook />
+      <Book />
     </div> : <div className="file-gateway__desktop">
         <button className="archive-folder" onClick={() => setOpened(true)} aria-label="Open Sherwin's portfolio folder">
           <svg className="archive-folder__icon" viewBox="0 0 116 92" aria-hidden="true">
