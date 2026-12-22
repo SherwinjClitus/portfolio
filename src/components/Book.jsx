@@ -322,7 +322,7 @@ function BookExperience() {
   const [targetLeft, targetRight] = pagePair(targetSpread)
   const [currentLeft, currentRight] = pagePair(spread)
   const turningFront = singlePage ? pages[spread] : bookState.side === 'right' ? (spread === 0 ? pages[0] : currentRight) : currentLeft
-  const turningBack = singlePage ? pages[targetSpread] : bookState.side === 'right' ? (spread === 0 ? pages[1] : pages[Math.min(spread * 2 + 1, 7)]) : (spread <= 1 ? pages[0] : pages[spread * 2 - 2])
+  const turningBack = singlePage ? { label: 'PAPER BACK', blank: true } : bookState.side === 'right' ? (spread === 0 ? pages[1] : pages[Math.min(spread * 2 + 1, 7)]) : (spread <= 1 ? pages[0] : pages[spread * 2 - 2])
   const stationaryPage = bookState.side === 'right' ? currentLeft : currentRight
   const turningSide = bookState.side ?? 'right'
   const stationarySide = bookState.side === 'right' ? 'left' : 'right'
@@ -334,7 +334,8 @@ function BookExperience() {
         <div ref={bookRef} className={`case-book__book ${singlePage ? 'case-book__book--single' : 'case-book__book--spread'} ${!singlePage && !bookState.dragging && spread === 0 ? 'case-book__book--closed-front' : ''} ${!singlePage && !bookState.dragging && spread === 4 ? 'case-book__book--closed-back' : ''}`} onPointerDown={pointerDown} onPointerMove={pointerMove} onPointerUp={(event) => pointerUp(event)} onPointerCancel={(event) => pointerUp(event, true)}>
             {bookState.dragging ? <>
             <div className="case-book__static-spread case-book__static-spread--target">
-              {!singlePage && <><PagePosition side="left"><PaperPage page={targetLeft} onOpen={() => startAutoTurn(1)} /></PagePosition><PagePosition side="right"><PaperPage page={targetRight} onOpen={() => startAutoTurn(1)} /></PagePosition></>}
+              {!singlePage && bookState.side === 'right' && targetRight && <PagePosition side="right"><PaperPage page={targetRight} onOpen={() => startAutoTurn(1)} /></PagePosition>}
+              {!singlePage && bookState.side === 'left' && targetLeft && <PagePosition side="left"><PaperPage page={targetLeft} onOpen={() => startAutoTurn(1)} /></PagePosition>}
               {singlePage && <PaperPage page={pages[targetSpread]} onOpen={() => startAutoTurn(1)} />}
             </div>
             {!singlePage && stationaryPage && <PagePosition side={stationarySide} className="case-book__stationary"><PaperPage page={stationaryPage} /></PagePosition>}
