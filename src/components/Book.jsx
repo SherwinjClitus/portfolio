@@ -332,14 +332,11 @@ function BookExperience() {
   const turningSide = bookState.side ?? 'right'
   const stationarySide = bookState.side === 'right' ? 'left' : 'right'
   const singleCurrent = pages[spread]
-  const leftStackWidth = `${0.2 + spread * 0.25}%`
-  const rightStackWidth = `${1.2 - spread * 0.25}%`
 
   return <main className="case-book">
     <div className="case-book__desk">
       <div className={`case-book__book-wrap ${singlePage ? 'case-book__book-wrap--single' : ''}`}>
         <div ref={bookRef} className={`case-book__book ${singlePage ? 'case-book__book--single' : 'case-book__book--spread'} ${!singlePage && !bookState.dragging && spread === 0 ? 'case-book__book--closed-front' : ''} ${!singlePage && !bookState.dragging && spread === 4 ? 'case-book__book--closed-back' : ''}`} onPointerDown={pointerDown} onPointerMove={pointerMove} onPointerUp={(event) => pointerUp(event)} onPointerCancel={(event) => pointerUp(event, true)}>
-          <div className="case-book__board" aria-hidden="true" />
           <div className="case-book__pages">
             {bookState.dragging ? <>
             <div className="case-book__static-spread case-book__static-spread--target">
@@ -353,12 +350,6 @@ function BookExperience() {
             <div ref={flatShadowRef} className="case-book__fold-shadow case-book__fold-shadow--flap" aria-hidden="true" />
             <div ref={underShadowRef} className="case-book__fold-shadow case-book__fold-shadow--under" aria-hidden="true" />
           </> : singlePage ? <div className="case-book__static-spread"><PaperPage page={singleCurrent} onOpen={() => startAutoTurn(1)} /></div> : <StaticSpread spread={spread} singlePage={false} onOpen={() => startAutoTurn(1)} />}
-            {!singlePage && <>
-              <div className="case-book__gutter-shadow" aria-hidden="true" />
-              <div className="case-book__gutter-crease" aria-hidden="true" />
-              <div className="case-book__page-stack case-book__page-stack--left" style={{ width: leftStackWidth }} aria-hidden="true" />
-              <div className="case-book__page-stack case-book__page-stack--right" style={{ width: rightStackWidth }} aria-hidden="true" />
-            </>}
           </div>
         </div>
       </div>
