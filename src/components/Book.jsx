@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
+import { animated, useTransition } from '@react-spring/web'
+import { useReducedMotion } from 'framer-motion'
 import './Book.css'
 
 const pages = [
@@ -51,19 +52,21 @@ function Spread({ activePage, direction, onOpen, reducedMotion, desktopSpread })
       ? [<PaperPage key={pages[firstPage].hash} label={pages[firstPage].label} />, <PaperPage key={pages[secondPage].hash} label={pages[secondPage].label} />]
       : [<PaperPage key={pages[activePage].hash} label={pages[activePage].label} />]
 
-  return <AnimatePresence mode="wait" initial={false}>
-    <motion.div
-      className="case-book__spread"
-      key={isCover ? 'cover' : firstPage}
-      initial={reducedMotion ? { opacity: 0 } : { rotateY: direction > 0 ? -72 : 72, opacity: 0.7 }}
-      animate={{ rotateY: 0, opacity: 1 }}
-      exit={reducedMotion ? { opacity: 0 } : { rotateY: direction > 0 ? 72 : -72, opacity: 0.7 }}
-      transition={{ duration: reducedMotion ? 0.16 : 0.58, ease: [0.22, 0.72, 0.18, 1] }}
-      style={{ transformOrigin: direction > 0 ? 'left center' : 'right center' }}
-    >
-      {pageContent}
-    </motion.div>
-  </AnimatePresence>
+  const spreadKey = isCover ? 0 : desktopSpread ? firstPage : activePage
+  const transitions = useTransition([spreadKey], {
+    keys: (item) => item,
+    from: reducedMotion ? { transform: 'rotateY(0deg)', opacity: 0 } : { transform: `rotateY(${direction > 0 ? -105 : 105}deg)`, opacity: 0.55 },
+    initial: { transform: 'rotateY(0deg)', opacity: 1 },
+    enter: { transform: 'rotateY(0deg)', opacity: 1 },
+    leave: reducedMotion ? { opacity: 0 } : { transform: `rotateY(${direction > 0 ? 105 : -105}deg)`, opacity: 0.55 },
+    config: reducedMotion ? { duration: 140 } : { mass: 1.12, tension: 150, friction: 23 },
+    exitBeforeEnter: true,
+  })
+
+  return transitions((style) => <animated.div
+    className="case-book__spread"
+    style={{ ...style, transformOrigin: direction > 0 ? 'left center' : 'right center' }}
+  >{pageContent}</animated.div>)
 }
 
 function QuickView({ onClose }) {
