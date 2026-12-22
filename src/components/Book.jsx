@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { animated, useSpring } from '@react-spring/web'
+import { useDrag } from '@use-gesture/react'
 import { useReducedMotion } from 'framer-motion'
 import './Book.css'
 
@@ -20,6 +21,41 @@ const tabs = [
   { label: 'PROOF', page: 5 },
   { label: 'CONTACT', page: 6 },
 ]
+
+const fullPageClip = 'polygon(0 0, 100% 0, 100% 100%, 0 100%)'
+const clamp = (value, min, max) => Math.max(min, Math.min(max, value))
+
+function pagePairStart(page) {
+  return page === 0 ? 0 : page % 2 === 0 ? page - 1 : page
+}
+
+function pageFoldClip(width, height, side, pointer, startY) {
+  const outerX = side === 'right' ? width : 0
+  const p1 = { x: outerX, y: startY }
+  const p2 = { x: clamp(pointer.x, 0, width), y: clamp(pointer.y, 0, height) }
+  const dx = p2.x - p1.x
+  const dy = p2.y - p1.y
+  if (Math.hypot(dx, dy) < 2) return fullPageClip
+
+  const mx = (p1.x + p2.x) / 2
+  const my = (p1.y + p2.y) / 2
+  const valueAt = (x, y) => dx * (x - mx) + dy * (y - my)
+  const spineX = side === 'right' ? 0 : width
+  const keepSign = Math.sign(valueAt(spineX, height / 2)) || 1
+  const corners = [{ x: 0, y: 0 }, { x: width, y: 0 }, { x: width, y: height }, { x: 0, y: height }]
+  const points = corners.filter((point) => valueAt(point.x, point.y) * keepSign >= 0)
+  const intersections = []
+  const add = (x, y) => {
+    if (x >= -0.1 && x <= width + 0.1 && y >= -0.1 && y <= height + 0.1 && !intersections.some((point) => Math.hypot(point.x - x, point.y - y) < 1)) intersections.push({ x: clamp(x, 0, width), y: clamp(y, 0, height) })
+  }
+  if (Math.abs(dx) > 0.001) { add(mx - dy * (0 - my) / dx, 0); add(mx - dy * (height - my) / dx, height) }
+  if (Math.abs(dy) > 0.001) { add(0, my - dx * (0 - mx) / dy); add(width, my - dx * (width - mx) / dy) }
+  points.push(...intersections)
+  if (points.length < 3) return fullPageClip
+  const center = points.reduce((sum, point) => ({ x: sum.x + point.x / points.length, y: sum.y + point.y / points.length }), { x: 0, y: 0 })
+  points.sort((a, b) => Math.atan2(a.y - center.y, a.x - center.x) - Math.atan2(b.y - center.y, b.x - center.x))
+  return `polygon(${points.map((point) => `${(point.x / width) * 100}% ${(point.y / height) * 100}%`).join(', ')})`
+}
 
 function pageFromHash() {
   const hash = window.location.hash.slice(1)
@@ -43,7 +79,7 @@ function PaperPage({ label, cover = false, onOpen }) {
   </section>
 }
 
-function Spread({ activePage, desktopSpread }) {
+function Spread({ activePage, desktopSpread, onOpen }) {
   const isCover = activePage === 0
   const firstPage = isCover ? 1 : (activePage % 2 === 0 ? activePage - 1 : activePage)
   const secondPage = Math.min(firstPage + 1, pages.length - 1)
@@ -54,19 +90,12 @@ function Spread({ activePage, desktopSpread }) {
   return <div className="case-book__spread">{pageContent}</div>
 }
 
-function TurningLeaf({ direction, frontLabel, backLabel, oldOppositeLabel, desktopSpread, reducedMotion, onRest }) {
-  const [spring] = useSpring(() => ({
-    from: { rotation: 0 },
-    to: { rotation: direction > 0 ? -180 : 180 },
-    config: reducedMotion ? { duration: 150 } : { mass: 0.82, tension: 145, friction: 22 },
-    onRest: (result) => { if (result.finished) onRest() },
-  }), [])
-
-  const fade = spring.rotation.to((angle) => Math.max(0, 1 - (Math.abs(angle) / 180)))
+function TurningLeaf({ direction, frontLabel, backLabel, oldOppositeLabel, desktopSpread, spring, curlPath, dragging, reducedMotion }) {
+  const fade = reducedMotion ? spring.opacity : spring.rotation.to((angle) => Math.max(0, 1 - (Math.abs(angle) / 180)))
   return <>
     {desktopSpread && oldOppositeLabel && <animated.div className={`case-book__leaf-under ${direction > 0 ? 'case-book__leaf-under--left' : 'case-book__leaf-under--right'}`} style={{ opacity: fade }} aria-hidden="true"><PaperPage label={oldOppositeLabel} /></animated.div>}
-    <animated.div className={`case-book__leaf ${direction > 0 ? 'case-book__leaf--forward' : 'case-book__leaf--backward'} ${desktopSpread ? '' : 'case-book__leaf--mobile'}`} style={{ transform: spring.rotation.to((angle) => `rotateY(${angle}deg)`) }} aria-hidden="true">
-      <div className="case-book__leaf-face case-book__leaf-front">{frontLabel === 'COVER' ? <PaperPage cover onOpen={() => {}} /> : <PaperPage label={frontLabel} />}</div>
+    <animated.div className={`case-book__leaf ${direction > 0 ? 'case-book__leaf--forward' : 'case-book__leaf--backward'} ${desktopSpread ? '' : 'case-book__leaf--mobile'}`} style={{ transform: spring.rotation.to((angle) => `rotateY(${angle}deg)`), opacity: spring.opacity }} aria-hidden="true">
+      <div className="case-book__leaf-face case-book__leaf-front" style={dragging ? { clipPath: curlPath } : undefined}>{frontLabel === 'COVER' ? <PaperPage cover onOpen={() => {}} /> : <PaperPage label={frontLabel} />}</div>
       <div className="case-book__leaf-face case-book__leaf-back"><PaperPage label={backLabel} /></div>
     </animated.div>
   </>
@@ -84,8 +113,11 @@ export default function Book() {
   const [quickView, setQuickView] = useState(false)
   const [desktopSpread, setDesktopSpread] = useState(() => window.matchMedia('(min-width: 901px)').matches)
   const [turn, setTurn] = useState(null)
+  const [curlPath, setCurlPath] = useState(fullPageClip)
   const reducedMotion = useReducedMotion()
-  const touchStart = useRef(null)
+  const bookRef = useRef(null)
+  const dragRef = useRef(null)
+  const [flipSpring, flipApi] = useSpring(() => ({ rotation: 0, opacity: 1 }))
 
   useEffect(() => {
     const media = window.matchMedia('(min-width: 901px)')
@@ -105,23 +137,27 @@ export default function Book() {
     window.history.replaceState(null, '', nextUrl)
   }, [activePage])
 
+  const finishTurn = useCallback((nextPage) => {
+    setActivePage(nextPage)
+    setTurn(null)
+    setCurlPath(fullPageClip)
+    flipApi.set({ rotation: 0, opacity: 1 })
+  }, [flipApi])
+
   const setPage = useCallback((index) => {
     const next = Math.max(0, Math.min(pages.length - 1, index))
     if (turn || next === activePage) return
-    const currentSpread = activePage === 0 ? 0 : (activePage % 2 === 0 ? activePage - 1 : activePage)
-    const nextSpread = next === 0 ? 0 : (next % 2 === 0 ? next - 1 : next)
+    const currentSpread = pagePairStart(activePage)
+    const nextSpread = pagePairStart(next)
     if (desktopSpread && currentSpread === nextSpread) {
       setActivePage(next)
       return
     }
     const direction = next > activePage ? 1 : -1
-    setTurn({ from: activePage, to: next, direction })
-  }, [activePage, desktopSpread, turn])
-
-  const finishTurn = useCallback((nextPage) => {
-    setActivePage(nextPage)
-    setTurn(null)
-  }, [])
+    setCurlPath(fullPageClip)
+    setTurn({ from: activePage, to: next, direction, dragging: false })
+    flipApi.start({ rotation: reducedMotion ? 0 : direction > 0 ? -180 : 180, opacity: reducedMotion ? 0 : 1, immediate: false, config: reducedMotion ? { duration: 160 } : { mass: 0.82, tension: 145, friction: 22 }, onRest: (result) => { if (result.finished) finishTurn(next) } })
+  }, [activePage, desktopSpread, finishTurn, flipApi, reducedMotion, turn])
 
   const move = useCallback((amount) => {
     const step = desktopSpread ? 2 : 1
@@ -133,6 +169,53 @@ export default function Book() {
     const next = Math.max(1, Math.min(5, first + amount * step))
     setPage(next)
   }, [activePage, desktopSpread, setPage, turn])
+
+  const bindDrag = useDrag(({ first, last, down, movement: [moveX], velocity: [velocityX], xy: [x, y], initial: [startClientX, startClientY] }) => {
+    if (reducedMotion) return
+    const book = bookRef.current
+    if (!book) return
+    const rect = book.getBoundingClientRect()
+    if (first) {
+      if (turn) return
+      const direction = startClientX >= rect.left + rect.width / 2 ? 1 : -1
+      if (activePage === 0 && direction < 0) return
+      const edgeZone = desktopSpread ? 0.68 : 0.72
+      if (direction > 0 && startClientX < rect.left + rect.width * edgeZone) return
+      if (direction < 0 && startClientX > rect.left + rect.width * (1 - edgeZone)) return
+      const pair = pagePairStart(activePage)
+      let target
+      if (activePage === 0) target = 1
+      else if (desktopSpread && direction < 0 && pair <= 1) target = 0
+      else target = desktopSpread ? clamp(pair + direction * 2, 1, 5) : clamp(activePage + direction, 0, 6)
+      if (target === activePage || (desktopSpread && pagePairStart(target) === pair)) return
+      const leafWidth = desktopSpread ? rect.width / 2 : rect.width
+      const pageLeft = desktopSpread && direction > 0 ? rect.width / 2 : 0
+      dragRef.current = { from: activePage, to: target, direction, rect, leafWidth, pageLeft }
+      setTurn({ from: activePage, to: target, direction, dragging: true })
+    }
+
+    const drag = dragRef.current
+    if (!drag) return
+    const validDirection = drag.direction > 0 ? moveX < 0 : moveX > 0
+    const progress = validDirection ? clamp(Math.abs(moveX) / (drag.leafWidth * 0.9), 0, 0.94) : 0
+    const angle = drag.direction > 0 ? -progress * 165 : progress * 165
+    const localX = x - rect.left - drag.pageLeft
+    const localY = y - rect.top
+    const startY = clamp(startClientY - rect.top, 0, rect.height)
+    setCurlPath(Math.abs(moveX) < 4 ? fullPageClip : pageFoldClip(drag.leafWidth, rect.height, drag.direction > 0 ? 'right' : 'left', { x: localX, y: localY }, startY))
+    flipApi.start({ rotation: angle, opacity: 1, immediate: down })
+
+    if (last) {
+      dragRef.current = null
+      const shouldTurn = validDirection && (Math.abs(moveX) > drag.leafWidth * 0.22 || velocityX > 0.55)
+      if (shouldTurn) {
+        setTurn({ from: drag.from, to: drag.to, direction: drag.direction, dragging: false })
+        flipApi.start({ rotation: drag.direction > 0 ? -180 : 180, opacity: 1, immediate: false, config: { mass: 0.82, tension: 145, friction: 22 }, onRest: (result) => { if (result.finished) finishTurn(drag.to) } })
+      } else {
+        flipApi.start({ rotation: 0, opacity: 1, immediate: false, config: { mass: 0.65, tension: 180, friction: 20 }, onRest: (result) => { if (result.finished) { setTurn(null); setCurlPath(fullPageClip) } } })
+      }
+    }
+  }, { filterTaps: true, threshold: 6 })
 
   useEffect(() => {
     function onKeyDown(event) {
@@ -151,17 +234,12 @@ export default function Book() {
 
   if (quickView) return <QuickView onClose={() => setQuickView(false)} />
 
-  return <main className="case-book" onTouchStart={(event) => { touchStart.current = event.touches[0].clientX }} onTouchEnd={(event) => {
-    if (touchStart.current == null) return
-    const distance = event.changedTouches[0].clientX - touchStart.current
-    if (Math.abs(distance) > 55) move(distance < 0 ? 1 : -1)
-    touchStart.current = null
-  }}>
+  return <main className="case-book">
     <div className="case-book__desk">
       <div className="case-book__book-wrap">
-        <div className={`case-book__book ${desktopSpread ? 'case-book__book--spread' : 'case-book__book--single'}`}>
+        <div ref={bookRef} {...bindDrag()} className={`case-book__book ${desktopSpread ? 'case-book__book--spread' : 'case-book__book--single'}`}>
           <div className="case-book__spine" aria-hidden="true" />
-          <Spread activePage={turn?.to ?? activePage} desktopSpread={desktopSpread} />
+          <Spread activePage={turn?.to ?? activePage} desktopSpread={desktopSpread} onOpen={() => setPage(1)} />
           {turn && <TurningLeaf
             key={`${turn.from}-${turn.to}`}
             direction={turn.direction}
@@ -169,8 +247,10 @@ export default function Book() {
             backLabel={turn.to === 0 ? 'COVER' : desktopSpread ? pages[turn.direction > 0 ? (turn.to % 2 === 0 ? turn.to - 1 : turn.to) : (turn.to % 2 === 0 ? turn.to : turn.to + 1)].label : pages[turn.to].label}
             oldOppositeLabel={desktopSpread && turn.from > 0 ? pages[turn.direction > 0 ? (turn.from % 2 === 0 ? turn.from - 1 : turn.from) : (turn.from % 2 === 0 ? turn.from : turn.from + 1)].label : null}
             desktopSpread={desktopSpread}
+            spring={flipSpring}
+            curlPath={curlPath}
+            dragging={turn.dragging}
             reducedMotion={Boolean(reducedMotion)}
-            onRest={() => finishTurn(turn.to)}
           />}
         </div>
       </div>
