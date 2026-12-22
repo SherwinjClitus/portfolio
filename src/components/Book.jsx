@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
-import { fold, snapAnchor } from '../book/geometry.js'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { constrainCursor, fold, snapAnchor } from '../book/geometry.js'
 import GeometryDebug from '../book/GeometryDebug.jsx'
 import './Book.css'
 
@@ -100,11 +100,14 @@ function BookExperience() {
     const active = gestureRef.current
     const size = measurementRef.current
     if (!active || !size.width || !size.height) return
-    const result = fold({ side: active.side, anchor: active.anchor, cursor, W: size.width, H: size.height, singlePage })
+    const constrained = constrainCursor({ side: active.side, anchor: active.anchor, cursor, W: size.width, H: size.height, singlePage })
+    currentRef.current = { ...currentRef.current, cursor: constrained }
+    const result = fold({ side: active.side, anchor: active.anchor, cursor: constrained, W: size.width, H: size.height, singlePage })
     if (flatRef.current) flatRef.current.style.clipPath = toCssPolygon(result.flatPolygon)
     if (flapRef.current) {
       flapRef.current.style.clipPath = toCssPolygon(result.flapSourcePolygon)
       flapRef.current.style.transform = result.flapTransform
+      flapRef.current.style.visibility = 'visible'
     }
     if (flatShadowRef.current) {
       flatShadowRef.current.style.background = result.shadowFlap
@@ -181,11 +184,14 @@ function BookExperience() {
     gestureRef.current = { side, anchor, initial: cursor }
     updateState({ ...state, side, anchor, cursor, dragging: true })
     requestAnimationFrame(() => {
-      paintFold(anchor)
       const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-      animateCursor(anchor, { x: direction > 0 ? 0 : size.width, y: anchor.y }, direction, reduced)
+      animateCursor(anchor, { x: singlePage ? (direction > 0 ? -size.width : size.width * 2) : (direction > 0 ? 0 : size.width), y: anchor.y }, direction, reduced)
     })
-  }, [animateCursor, paintFold, singlePage, updateState])
+  }, [animateCursor, singlePage, updateState])
+
+  useLayoutEffect(() => {
+    if (bookState.dragging) paintFold(bookState.cursor)
+  }, [bookState.dragging, bookState.cursor, paintFold])
 
   const jumpToSpread = (desktopSpread) => {
     if (gestureRef.current) return
@@ -282,7 +288,6 @@ function BookExperience() {
     lastPointRef.current = { x, y, time: performance.now(), speed: 0 }
     bookRef.current.setPointerCapture(event.pointerId)
     updateState({ ...active, side, anchor, cursor: { x, y }, dragging: true })
-    requestAnimationFrame(() => paintFold({ x, y }))
     event.preventDefault()
   }
 
@@ -310,7 +315,7 @@ function BookExperience() {
     const distance = Math.abs(current.cursor.x - active.anchor.x)
     const movedForward = direction > 0 ? current.cursor.x < active.anchor.x : current.cursor.x > active.anchor.x
     const finish = !cancelled && movedForward && (distance > pageWidth / 6 || lastPointRef.current.speed > 0.55)
-    const target = finish ? { x: direction > 0 ? 0 : measurementRef.current.width, y: active.anchor.y } : active.anchor
+    const target = finish ? { x: singlePage ? (direction > 0 ? -measurementRef.current.width : measurementRef.current.width * 2) : (direction > 0 ? 0 : measurementRef.current.width), y: active.anchor.y } : active.anchor
     animateCursor(current.cursor, target, finish ? direction : 0, window.matchMedia('(prefers-reduced-motion: reduce)').matches)
   }
 
@@ -327,11 +332,15 @@ function BookExperience() {
   const turningSide = bookState.side ?? 'right'
   const stationarySide = bookState.side === 'right' ? 'left' : 'right'
   const singleCurrent = pages[spread]
+  const leftStackWidth = `${0.2 + spread * 0.25}%`
+  const rightStackWidth = `${1.2 - spread * 0.25}%`
 
   return <main className="case-book">
     <div className="case-book__desk">
-      <div className="case-book__book-wrap">
+      <div className={`case-book__book-wrap ${singlePage ? 'case-book__book-wrap--single' : ''}`}>
         <div ref={bookRef} className={`case-book__book ${singlePage ? 'case-book__book--single' : 'case-book__book--spread'} ${!singlePage && !bookState.dragging && spread === 0 ? 'case-book__book--closed-front' : ''} ${!singlePage && !bookState.dragging && spread === 4 ? 'case-book__book--closed-back' : ''}`} onPointerDown={pointerDown} onPointerMove={pointerMove} onPointerUp={(event) => pointerUp(event)} onPointerCancel={(event) => pointerUp(event, true)}>
+          <div className="case-book__board" aria-hidden="true" />
+          <div className="case-book__pages">
             {bookState.dragging ? <>
             <div className="case-book__static-spread case-book__static-spread--target">
               {!singlePage && bookState.side === 'right' && targetRight && <PagePosition side="right"><PaperPage page={targetRight} onOpen={() => startAutoTurn(1)} /></PagePosition>}
@@ -340,11 +349,17 @@ function BookExperience() {
             </div>
             {!singlePage && stationaryPage && <PagePosition side={stationarySide} className="case-book__stationary"><PaperPage page={stationaryPage} /></PagePosition>}
             <div ref={flatRef} className={`case-book__turn-layer case-book__turn-layer--flat case-book__turn-layer--${turningSide}`}><PagePosition side={turningSide}><PaperPage page={turningFront} onOpen={() => startAutoTurn(1)} /></PagePosition></div>
-            <div ref={flapRef} className={`case-book__turn-layer case-book__turn-layer--flap case-book__turn-layer--${turningSide}`}><PagePosition side={turningSide}><PaperPage page={turningBack} /></PagePosition></div>
+            <div ref={flapRef} className={`case-book__turn-layer case-book__turn-layer--flap case-book__turn-layer--${turningSide}`} style={{ clipPath: 'polygon(0 0, 0 0, 0 0)', visibility: 'hidden' }}><PagePosition side={turningSide}><PaperPage page={turningBack} /></PagePosition></div>
             <div ref={flatShadowRef} className="case-book__fold-shadow case-book__fold-shadow--flap" aria-hidden="true" />
             <div ref={underShadowRef} className="case-book__fold-shadow case-book__fold-shadow--under" aria-hidden="true" />
           </> : singlePage ? <div className="case-book__static-spread"><PaperPage page={singleCurrent} onOpen={() => startAutoTurn(1)} /></div> : <StaticSpread spread={spread} singlePage={false} onOpen={() => startAutoTurn(1)} />}
-          {!singlePage && <div className="case-book__spine" aria-hidden="true" />}
+            {!singlePage && <>
+              <div className="case-book__gutter-shadow" aria-hidden="true" />
+              <div className="case-book__gutter-crease" aria-hidden="true" />
+              <div className="case-book__page-stack case-book__page-stack--left" style={{ width: leftStackWidth }} aria-hidden="true" />
+              <div className="case-book__page-stack case-book__page-stack--right" style={{ width: rightStackWidth }} aria-hidden="true" />
+            </>}
+          </div>
         </div>
       </div>
       {!singlePage && <nav className="case-book__edge-tabs" aria-label="Jump to a book spread">{[

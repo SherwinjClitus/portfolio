@@ -82,6 +82,39 @@ export function snapAnchor({ side, point, W, H, singlePage = false }) {
   return { x: side === 'right' ? pageRight : pageLeft, y }
 }
 
+export function constrainCursor({ side, anchor, cursor, W, H, singlePage = false }) {
+  const spineX = singlePage ? (side === 'right' ? 0 : W) : W / 2
+  const safeAnchor = { x: clamp(anchor.x, 0, W), y: clamp(anchor.y, 0, H) }
+  const safeCursor = { x: cursor.x, y: clamp(cursor.y, 0, H) }
+  const terminalPeel = singlePage && (side === 'right' ? safeCursor.x < 0 : safeCursor.x > W)
+  if (terminalPeel) return { x: clamp(safeCursor.x, -W, 2 * W), y: safeCursor.y }
+  const straightFinish = !singlePage && safeCursor.y === safeAnchor.y && (side === 'right' ? safeCursor.x === 0 : safeCursor.x === W)
+  if (straightFinish) return { x: safeCursor.x, y: safeCursor.y }
+
+  let point = { x: clamp(safeCursor.x, 0, W), y: safeCursor.y }
+  if (point.x === safeAnchor.x && point.y === safeAnchor.y) return point
+  const spinePoints = [{ x: spineX, y: 0 }, { x: spineX, y: H }, { x: spineX, y: safeAnchor.y }]
+  // Keep a half-pixel inside the page as well, so rasterized spine pixels never split.
+  const insideX = spineX + (side === 'right' ? 1 : -1) * 0.5
+  const safetyPoints = [1, H / 2, H - 1].map((y) => ({ x: insideX, y }))
+  const constraintPoints = [...spinePoints, ...safetyPoints]
+  for (let pass = 0; pass < 4; pass += 1) {
+    for (const spine of constraintPoints) {
+      const radius = Math.hypot(safeAnchor.x - spine.x, safeAnchor.y - spine.y)
+      const dx = point.x - spine.x
+      const dy = point.y - spine.y
+      const distance = Math.hypot(dx, dy)
+      if (distance > radius && distance > 0) {
+        const scale = (radius * 0.999) / distance
+        point = { x: spine.x + dx * scale, y: spine.y + dy * scale }
+        point.x = clamp(point.x, 0, W)
+        point.y = clamp(point.y, 0, H)
+      }
+    }
+  }
+  return point
+}
+
 export function fold({ side, anchor, cursor, W, H, singlePage = false }) {
   const pageLeft = singlePage ? 0 : side === 'right' ? W / 2 : 0
   const pageRight = singlePage ? W : side === 'right' ? W : W / 2
@@ -89,7 +122,8 @@ export function fold({ side, anchor, cursor, W, H, singlePage = false }) {
   const height = Math.max(1, H)
   const bounds = { left: pageLeft, top: 0, right: pageRight, bottom: height }
   const page = rectPolygon(bounds.left, bounds.top, bounds.right, bounds.bottom)
-  const safeCursor = { x: clamp(cursor.x, 0, W), y: clamp(cursor.y, 0, height) }
+  const isTerminalPeel = singlePage && (side === 'right' ? cursor.x < 0 : cursor.x > W)
+  const safeCursor = { x: isTerminalPeel ? clamp(cursor.x, -W, 2 * W) : clamp(cursor.x, 0, W), y: clamp(cursor.y, 0, height) }
   let safeAnchor = { x: clamp(anchor.x, pageLeft, pageRight), y: clamp(anchor.y, 0, height) }
   if (Math.hypot(safeCursor.x - safeAnchor.x, safeCursor.y - safeAnchor.y) < 1e-5) {
     return {

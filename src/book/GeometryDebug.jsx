@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react'
-import { fold, snapAnchor } from './geometry.js'
+import { constrainCursor, fold, snapAnchor } from './geometry.js'
 import './GeometryDebug.css'
 
 const polygon = (points) => points.length ? `polygon(${points.map(({ x, y }) => `${x}px ${y}px`).join(', ')})` : 'polygon(0 0, 0 0, 0 0)'
@@ -16,7 +16,9 @@ export default function GeometryDebug() {
     if (!rect) return undefined
     const draw = (cursor) => {
       const { width, height } = rect.getBoundingClientRect()
-      const result = fold({ side: 'right', anchor: dragRef.current.anchor, cursor, W: width, H: height })
+      const { side, anchor } = dragRef.current
+      const constrained = constrainCursor({ side, anchor, cursor, W: width, H: height })
+      const result = fold({ side, anchor, cursor: constrained, W: width, H: height })
       flatRef.current.style.clipPath = polygon(result.flatPolygon)
       flapRef.current.style.clipPath = polygon(result.flapSourcePolygon)
       flapRef.current.style.transform = result.flapTransform
@@ -33,7 +35,8 @@ export default function GeometryDebug() {
     const onDown = (event) => {
       const bounds = rect.getBoundingClientRect()
       const point = { x: event.clientX - bounds.left, y: event.clientY - bounds.top }
-      dragRef.current = { anchor: snapAnchor({ side: 'right', point, W: bounds.width, H: bounds.height }) }
+      const side = point.x >= bounds.width / 2 ? 'right' : 'left'
+      dragRef.current = { side, anchor: snapAnchor({ side, point, W: bounds.width, H: bounds.height }) }
       rect.setPointerCapture(event.pointerId)
       draw(point)
     }
